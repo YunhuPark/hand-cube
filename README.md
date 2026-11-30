@@ -4,6 +4,12 @@
 
 **Live Demo**: [https://square-topaz.vercel.app](https://square-topaz.vercel.app)
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Hand Cube 라이브 데모 — LAVA·ICE·SUNSET 색상 테마 전환과 큐브 회전" width="800">
+</p>
+
+<p align="center"><sub>실제 배포 화면 녹화 — 색상 테마 전환(키보드 1~8)과 드래그로 큐브 회전</sub></p>
+
 ---
 
 ## 주요 기능
