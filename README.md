@@ -4,9 +4,7 @@
 
 **Live Demo**: [https://square-topaz.vercel.app](https://square-topaz.vercel.app)
 
-<p align="center">
-  <img src="docs/demo.gif" alt="Hand Cube 라이브 데모 — 큐브 회전, 테마 전환, 핀치 줌" width="800">
-</p>
+https://github.com/user-attachments/assets/4bcbecec-e966-4f66-8d9b-59da821e77ea
 
 <p align="center"><sub>실제 배포 화면 녹화 — 드래그로 큐브 회전, 키보드 1~8로 색상 테마 전환, 핀치로 확대 — 약 28초</sub></p>
 
