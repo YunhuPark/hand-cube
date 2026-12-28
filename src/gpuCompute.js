@@ -13,6 +13,7 @@ import { GPUComputationRenderer } from 'three/examples/jsm/misc/GPUComputationRe
 
 import velocityShader from './shaders/velocity.glsl?raw';
 import positionShader from './shaders/position.glsl?raw';
+import { createFixedStepClock } from './fixedStep.js';
 
 // ── 파티클 텍스처 크기 (WIDTH × WIDTH = 총 파티클 수) ──
 // 모바일: 128×128 = 16,384 / 데스크톱: 256×256 = 65,536
@@ -23,6 +24,7 @@ export const PARTICLE_COUNT = PARTICLE_TEX_WIDTH * PARTICLE_TEX_WIDTH;
 let gpuCompute = null;
 let positionVariable = null;
 let velocityVariable = null;
+const simulationClock = createFixedStepClock();
 
 // ── Burst 상태 (beat onset 시 triggerBurst()로 설정, 매 프레임 감쇠) ──
 let _burstStrength = 0.0;
@@ -124,9 +126,14 @@ export function initGPUCompute(renderer) {
     const error = gpuCompute.init();
     if (error !== null) {
         console.error('[GPUCompute] Initialization error:', error);
+        const failedCompute = gpuCompute;
+        gpuCompute = positionVariable = velocityVariable = null;
+        failedCompute.dispose?.();
         return;
     }
 
+    simulationClock.reset();
+    _burstStrength = 0;
     console.log(`[GPUCompute] Initialized with ${PARTICLE_COUNT.toLocaleString()} particles (${PARTICLE_TEX_WIDTH}×${PARTICLE_TEX_WIDTH} texture).`);
 }
 
@@ -144,16 +151,11 @@ export function updateGPUCompute(cubeRotMat3, elapsed, bassLevel = 0, handPos = 
     const velUniforms = velocityVariable.material.uniforms;
     velUniforms.cubeRotation.value.copy(cubeRotMat3);
     velUniforms.cubeRotationInverse.value.copy(cubeRotMat3).transpose();
-    velUniforms.time.value = elapsed;
 
     // 오디오 bass + mid에 따라 noiseStrength / gravityAccel 변조
     velUniforms.noiseStrength.value = uniforms.noiseStrength + bassLevel * 0.025 + midLevel * 0.015;
     velUniforms.gravityAccel.value  = uniforms.gravityAccel  - bassLevel * 0.002;
     velUniforms.uGrabActive.value   = grabActive ? 1.0 : 0.0;
-
-    // 버스트 이펙트 (매 프레임 감쇠)
-    velUniforms.uBurstStrength.value = _burstStrength;
-    _burstStrength *= BURST_DECAY;
 
     // 손 물리력 (감지된 경우에만 활성화)
     if (handPos) {
@@ -163,11 +165,14 @@ export function updateGPUCompute(cubeRotMat3, elapsed, bassLevel = 0, handPos = 
         velUniforms.uHandRepulse.value = 0.0;
     }
 
-    // Position 셰이더(리스폰) 시간 업데이트
-    positionVariable.material.uniforms.time.value = elapsed;
-
-    // GPGPU 1스텝 실행 (GPU에서 병렬 연산)
-    gpuCompute.compute();
+    // 60Hz 고정 스텝: 위치, 중력, 감쇠, 수명을 동일한 시간 단위로 진행.
+    simulationClock.advance(elapsed, (time) => {
+        velUniforms.time.value = time;
+        positionVariable.material.uniforms.time.value = time;
+        velUniforms.uBurstStrength.value = _burstStrength;
+        _burstStrength *= BURST_DECAY;
+        gpuCompute.compute();
+    });
 }
 
 /**
